@@ -2358,3 +2358,53 @@ def test_stage5_carbon_validation_tariff_provenance_and_energy_transparency(tmp_
     ):
         assert math.isfinite(dec.estimated_energy_kwh) and dec.estimated_energy_kwh > 0.0
         assert math.isfinite(dec.estimated_co2e_kg) and dec.estimated_co2e_kg >= 0.0
+
+
+def test_optimization_weights_savings_labels_and_strategy_highlights() -> None:
+    from evaluation.metrics import (
+        compute_savings_pct,
+        compute_strategy_highlights,
+        format_savings_label,
+    )
+
+    # 1. Exact formula sign & safe guards against div-by-zero / non-finite
+    assert compute_savings_pct(100.0, 60.0) == 40.0
+    assert compute_savings_pct(100.0, 125.0) == -25.0
+    assert compute_savings_pct(0.0, 50.0) == 0.0
+    assert compute_savings_pct(float("nan"), 50.0) == 0.0
+    assert compute_savings_pct(100.0, float("inf")) == 0.0
+
+    assert format_savings_label(37.92, "TerraCompute") == "37.92% saved vs Traditional"
+    assert format_savings_label(-12.5, "Cost-Only") == "12.50% higher than Traditional"
+    assert format_savings_label(0.0, "Traditional") == "Baseline (0.00%)"
+
+    # 2. OptimizerWeights safe normalization (negative / zero-sum)
+    zero_w = OptimizerWeights(cost=0.0, carbon=0.0, risk=0.0, recovery=0.0).normalized()
+    assert math.isclose(sum(zero_w.values()), 1.0, abs_tol=1e-9)
+    neg_w = OptimizerWeights(cost=-1.0, carbon=2.0, risk=0.0, recovery=0.0).normalized()
+    assert neg_w["cost"] == 0.0 and math.isclose(neg_w["carbon"], 1.0, abs_tol=1e-9)
+
+    # 3. Dynamic highlights edge cases & non-hardcoded winner selection
+    assert compute_strategy_highlights([]) == {}
+    sample_rows = [
+        {"strategy": "Traditional", "total_cost_usd": 40.0, "total_co2e_kg": 3.0, "deadline_success_rate_pct": 100.0, "recovery_overhead_pct": 2.0},
+        {"strategy": "Cost-Only", "total_cost_usd": 20.0, "total_co2e_kg": 6.0, "deadline_success_rate_pct": 100.0, "recovery_overhead_pct": 14.0},
+        {"strategy": "Carbon-Only", "total_cost_usd": 26.0, "total_co2e_kg": 0.2, "deadline_success_rate_pct": 95.0, "recovery_overhead_pct": 7.0},
+        {"strategy": "TerraCompute", "total_cost_usd": 24.0, "total_co2e_kg": 0.25, "deadline_success_rate_pct": 100.0, "recovery_overhead_pct": 6.0},
+    ]
+    hl = compute_strategy_highlights(sample_rows)
+    assert hl["best_cost"]["strategy"] == "Cost-Only"
+    assert hl["best_carbon"]["strategy"] == "Carbon-Only"
+    assert hl["best_overall"]["strategy"] == "TerraCompute"
+
+    # 4. Reproducible full benchmark with optimized default weights
+    regions_df = load_regions_data()
+    bm1 = run_benchmark(regions_df, num_jobs=12, num_trials=20, seed=42, persist_to_storage=False)
+    bm2 = run_benchmark(regions_df, num_jobs=12, num_trials=20, seed=42, persist_to_storage=False)
+    tc1 = next(r for r in bm1.summary_rows if r["strategy"] == "TerraCompute")
+    tc2 = next(r for r in bm2.summary_rows if r["strategy"] == "TerraCompute")
+    assert tc1 == tc2  # exact reproducibility
+    assert tc1["cost_saving_vs_traditional_pct"] > 30.0
+    assert tc1["co2e_saving_vs_traditional_pct"] > 90.0
+    assert tc1["deadline_success_rate_pct"] >= 99.0
+

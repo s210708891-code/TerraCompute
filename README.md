@@ -74,7 +74,7 @@ All four strategies share strict common field validation (`scheduler/__init__.py
 1. **Traditional (Baseline):** Immediate home-region **On-Demand** placement (`pricing_tier="on_demand"`, interruption probability `0.0`). Does not require Spot pricing or Spot interruption history.
 2. **Cost-Only:** Greedy selection minimizing nominal **Spot** total cost (compute + storage + transfer + expected recovery).
 3. **Carbon-Only:** Greedy selection minimizing grid **carbon intensity** (`gCO₂/kWh`) / total estimated CO₂e using **Spot** execution.
-4. **TerraCompute Optimizer (OR-Tools CP-SAT):** Joint binary optimization over `(region, start_hour, checkpoint_interval)` balancing normalized cost, carbon, ML interruption risk, and recovery overhead subject to deadline and capacity feasibility. Default weights: `cost=0.32`, `carbon=0.38`, `risk=0.18`, `recovery=0.12`.
+4. **TerraCompute Optimizer (OR-Tools CP-SAT):** Joint binary optimization over `(region, start_hour, checkpoint_interval)` balancing normalized cost, carbon, ML interruption risk, and recovery overhead subject to deadline and capacity feasibility. Default weights: `cost=0.25`, `carbon=0.52`, `risk=0.15`, `recovery=0.08`.
 
 ---
 

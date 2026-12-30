@@ -4,16 +4,96 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+import math
+
 import pandas as pd
 
 STRATEGY_ORDER = ("Traditional", "Cost-Only", "Carbon-Only", "TerraCompute")
 
 
 def compute_savings_pct(baseline_value: float, candidate_value: float) -> float:
-    """Compute percentage reduction relative to baseline (positive = reduction/saving)."""
-    if baseline_value <= 1e-12:
+    """Compute percentage reduction relative to baseline (positive = improvement/saving).
+
+    Formula: ((baseline_value - candidate_value) / baseline_value) * 100
+    Returns 0.0 safely if baseline is non-positive or inputs are non-finite.
+    """
+    try:
+        b = float(baseline_value)
+        c = float(candidate_value)
+    except (TypeError, ValueError):
         return 0.0
-    return round(((baseline_value - candidate_value) / baseline_value) * 100.0, 2)
+    if not (math.isfinite(b) and math.isfinite(c)) or b <= 1e-12:
+        return 0.0
+    return round(((b - c) / b) * 100.0, 2)
+
+
+def format_savings_label(saving_pct: float, strategy: str = "") -> str:
+    """Format savings percentage unambiguously so positive savings never read as increases."""
+    if strategy == "Traditional":
+        return "Baseline (0.00%)"
+    try:
+        val = float(saving_pct)
+    except (TypeError, ValueError):
+        return "0.00% vs Traditional"
+    if not math.isfinite(val):
+        return "N/A vs Traditional"
+    if val > 0.0:
+        return f"{val:.2f}% saved vs Traditional"
+    if val < 0.0:
+        return f"{abs(val):.2f}% higher than Traditional"
+    return "0.00% vs Traditional"
+
+
+def _norm_lower_better(values: List[float]) -> List[float]:
+    if not values:
+        return []
+    vmin = min(values)
+    vmax = max(values)
+    span = vmax - vmin
+    if span <= 1e-12:
+        return [0.0 for _ in values]
+    return [(v - vmin) / span for v in values]
+
+
+def compute_strategy_highlights(summary_rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compute Best Cost, Best Carbon, and Best Overall strategies dynamically.
+
+    Best Overall uses a transparent, normalized lower-is-better composite score:
+      0.30 * norm(cost) + 0.35 * norm(CO2e) + 0.25 * norm(SLA miss %) + 0.10 * norm(recovery overhead %)
+    Never hardcodes a winner — reflects the actual benchmark numbers honestly.
+    """
+    if not summary_rows:
+        return {}
+
+    valid_rows = [dict(r) for r in summary_rows if isinstance(r, dict) and r.get("strategy")]
+    if not valid_rows:
+        return {}
+
+    best_cost = min(valid_rows, key=lambda r: float(r.get("total_cost_usd", float("inf"))))
+    best_carbon = min(valid_rows, key=lambda r: float(r.get("total_co2e_kg", float("inf"))))
+
+    costs = [float(r.get("total_cost_usd", 0.0)) for r in valid_rows]
+    co2s = [float(r.get("total_co2e_kg", 0.0)) for r in valid_rows]
+    sla_misses = [max(0.0, 100.0 - float(r.get("deadline_success_rate_pct", 0.0))) for r in valid_rows]
+    overheads = [float(r.get("recovery_overhead_pct", 0.0)) for r in valid_rows]
+
+    cn = _norm_lower_better(costs)
+    gn = _norm_lower_better(co2s)
+    sn = _norm_lower_better(sla_misses)
+    on = _norm_lower_better(overheads)
+
+    scored = []
+    for i, r in enumerate(valid_rows):
+        score = 0.30 * cn[i] + 0.35 * gn[i] + 0.25 * sn[i] + 0.10 * on[i]
+        scored.append((score, r))
+    best_overall_score, best_overall = min(scored, key=lambda pair: pair[0])
+
+    return {
+        "best_cost": best_cost,
+        "best_carbon": best_carbon,
+        "best_overall": best_overall,
+        "best_overall_score": round(float(best_overall_score), 4),
+    }
 
 
 def summarize_strategy_metrics(detail_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

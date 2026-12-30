@@ -38,7 +38,12 @@ from data.real_data import (
 )
 from database.storage import get_default_storage
 from evaluation.benchmark import attach_provenance_to_export_df, run_benchmark
-from evaluation.metrics import STRATEGY_ORDER, build_comparison_dataframe
+from evaluation.metrics import (
+    STRATEGY_ORDER,
+    build_comparison_dataframe,
+    compute_strategy_highlights,
+    format_savings_label,
+)
 from execution.checkpoint import CheckpointManager
 from execution.recovery import build_recovery_plan, simulate_checkpoint_corruption
 from execution.worker import BatchWorker
@@ -441,13 +446,15 @@ def render_overview(storage, manager: JobManager, ckpt_mgr: CheckpointManager, r
             f"(`jobs={latest_run['num_jobs']}`, `trials={latest_run['num_trials']}`, `seed={latest_run['seed']}`, "
             f"`mode={latest_mode}`) — synthetic ML interruption trials; no real cloud workload execution."
         )
+        cost_save_pct = float(tc["cost_saving_vs_traditional_pct"])
+        co2_save_pct = float(tc["co2e_saving_vs_traditional_pct"])
         m1, m2, m3, m4 = st.columns(4)
         m1.markdown(
             kpi_card(
                 "Total Cost (TerraCompute)",
                 f"${tc['total_cost_usd']:.2f}",
-                f"{tc['cost_saving_vs_traditional_pct']:+.2f}% vs Traditional",
-                "#059669",
+                format_savings_label(cost_save_pct, "TerraCompute"),
+                "#059669" if cost_save_pct >= 0 else "#dc2626",
             ),
             unsafe_allow_html=True,
         )
@@ -464,8 +471,8 @@ def render_overview(storage, manager: JobManager, ckpt_mgr: CheckpointManager, r
             kpi_card(
                 "Total CO₂e (TerraCompute)",
                 f"{tc['total_co2e_kg']:.3f} kg",
-                f"{tc['co2e_saving_vs_traditional_pct']:+.2f}% vs Traditional",
-                "#0f766e",
+                format_savings_label(co2_save_pct, "TerraCompute"),
+                "#0f766e" if co2_save_pct >= 0 else "#dc2626",
             ),
             unsafe_allow_html=True,
         )
@@ -493,6 +500,40 @@ def render_overview(storage, manager: JobManager, ckpt_mgr: CheckpointManager, r
 
     if not latest_sdf.empty:
         st.subheader("Four-Strategy Performance Snapshot (Latest Run)")
+        ov_hl = compute_strategy_highlights(latest_bench_data["summary"])
+        if ov_hl:
+            h1, h2, h3 = st.columns(3)
+            bc = ov_hl["best_cost"]
+            bg = ov_hl["best_carbon"]
+            bo = ov_hl["best_overall"]
+            h1.markdown(
+                kpi_card(
+                    "Best Cost Strategy",
+                    str(bc["strategy"]),
+                    f"${bc['total_cost_usd']:.2f} ({format_savings_label(bc['cost_saving_vs_traditional_pct'], bc['strategy'])})",
+                    "#0284c7",
+                ),
+                unsafe_allow_html=True,
+            )
+            h2.markdown(
+                kpi_card(
+                    "Best Carbon Strategy",
+                    str(bg["strategy"]),
+                    f"{bg['total_co2e_kg']:.3f} kg ({format_savings_label(bg['co2e_saving_vs_traditional_pct'], bg['strategy'])})",
+                    "#059669",
+                ),
+                unsafe_allow_html=True,
+            )
+            h3.markdown(
+                kpi_card(
+                    "Best Overall Strategy",
+                    str(bo["strategy"]),
+                    f"{bo['deadline_success_rate_pct']:.1f}% SLA · Composite {ov_hl['best_overall_score']:.3f}",
+                    "#0f766e",
+                ),
+                unsafe_allow_html=True,
+            )
+
         ch1, ch2 = st.columns(2)
         with ch1:
             fig_ov_cost = px.bar(
@@ -1463,11 +1504,12 @@ def render_scheduling_comparison(storage, manager: JobManager, regions_df: pd.Da
         '</div>',
         unsafe_allow_html=True,
     )
+    def_w = OptimizerWeights()
     wc1, wc2, wc3, wc4 = st.columns(4)
-    w_cost = wc1.slider("Cost Weight", 0.0, 1.0, 0.32, 0.02)
-    w_carbon = wc2.slider("Carbon (CO₂e) Weight", 0.0, 1.0, 0.38, 0.02)
-    w_risk = wc3.slider("Interruption Risk Weight", 0.0, 1.0, 0.18, 0.02)
-    w_rec = wc4.slider("Recovery Overhead Weight", 0.0, 1.0, 0.12, 0.02)
+    w_cost = wc1.slider("Cost Weight", 0.0, 1.0, float(def_w.cost), 0.02)
+    w_carbon = wc2.slider("Carbon (CO₂e) Weight", 0.0, 1.0, float(def_w.carbon), 0.02)
+    w_risk = wc3.slider("Interruption Risk Weight", 0.0, 1.0, float(def_w.risk), 0.02)
+    w_rec = wc4.slider("Recovery Overhead Weight", 0.0, 1.0, float(def_w.recovery), 0.02)
 
     weights = OptimizerWeights(cost=w_cost, carbon=w_carbon, risk=w_risk, recovery=w_rec)
 
@@ -1999,11 +2041,12 @@ def render_benchmark_analytics(storage, manager: JobManager, regions_df: pd.Data
     num_trials = int(c3.slider("Trials per Job (Monte Carlo)", 5, 50, 20, 5))
     seed = int(c4.number_input("Random Seed", min_value=0, max_value=99999, value=42))
 
+    def_w = OptimizerWeights()
     wc1, wc2, wc3, wc4 = st.columns(4)
-    w_cost = wc1.slider("BM Cost Weight", 0.0, 1.0, 0.32, 0.02)
-    w_carbon = wc2.slider("BM Carbon Weight", 0.0, 1.0, 0.38, 0.02)
-    w_risk = wc3.slider("BM Risk Weight", 0.0, 1.0, 0.18, 0.02)
-    w_rec = wc4.slider("BM Recovery Weight", 0.0, 1.0, 0.12, 0.02)
+    w_cost = wc1.slider("BM Cost Weight", 0.0, 1.0, float(def_w.cost), 0.02)
+    w_carbon = wc2.slider("BM Carbon Weight", 0.0, 1.0, float(def_w.carbon), 0.02)
+    w_risk = wc3.slider("BM Risk Weight", 0.0, 1.0, float(def_w.risk), 0.02)
+    w_rec = wc4.slider("BM Recovery Weight", 0.0, 1.0, float(def_w.recovery), 0.02)
 
     if st.button("Run Reproducible Benchmark", type="primary", width="stretch"):
         custom_jobs = manager.list_jobs() if source == "My Registered Jobs" else None
@@ -2053,10 +2096,52 @@ def render_benchmark_analytics(storage, manager: JobManager, regions_df: pd.Data
         for d_warn in parsed_meta.get("availability_disparity_warnings", []):
             st.warning(f"📊 {d_warn}")
 
+        highlights = compute_strategy_highlights(data["summary"])
+        if highlights:
+            h1, h2, h3 = st.columns(3)
+            bc = highlights["best_cost"]
+            bg = highlights["best_carbon"]
+            bo = highlights["best_overall"]
+            h1.markdown(
+                kpi_card(
+                    "Best Cost Strategy",
+                    str(bc["strategy"]),
+                    f"${bc['total_cost_usd']:.2f} ({format_savings_label(bc['cost_saving_vs_traditional_pct'], bc['strategy'])})",
+                    "#0284c7",
+                ),
+                unsafe_allow_html=True,
+            )
+            h2.markdown(
+                kpi_card(
+                    "Best Carbon Strategy",
+                    str(bg["strategy"]),
+                    f"{bg['total_co2e_kg']:.3f} kg ({format_savings_label(bg['co2e_saving_vs_traditional_pct'], bg['strategy'])})",
+                    "#059669",
+                ),
+                unsafe_allow_html=True,
+            )
+            h3.markdown(
+                kpi_card(
+                    "Best Overall Strategy",
+                    str(bo["strategy"]),
+                    f"{bo['deadline_success_rate_pct']:.1f}% SLA · Score {highlights['best_overall_score']:.3f} (lower is better)",
+                    "#0f766e",
+                ),
+                unsafe_allow_html=True,
+            )
+
         tc = sdf[sdf["strategy"] == "TerraCompute"].iloc[0]
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric("TerraCompute Cost Saving", f"{tc['cost_saving_vs_traditional_pct']:+.2f}%", "vs Traditional")
-        k2.metric("TerraCompute CO₂e Saving", f"{tc['co2e_saving_vs_traditional_pct']:+.2f}%", "vs Traditional")
+        k1.metric(
+            "TerraCompute Cost Savings",
+            f"${tc['total_cost_usd']:.2f}",
+            format_savings_label(tc["cost_saving_vs_traditional_pct"], "TerraCompute"),
+        )
+        k2.metric(
+            "TerraCompute Carbon Savings",
+            f"{tc['total_co2e_kg']:.3f} kg",
+            format_savings_label(tc["co2e_saving_vs_traditional_pct"], "TerraCompute"),
+        )
         k3.metric("Deadline Success Rate", f"{tc['deadline_success_rate_pct']:.1f}%", f"{tc['total_interruptions']:.2f} avg ints")
         k4.metric("Recovery Overhead", f"{tc['recovery_overhead_pct']:.2f}%", f"{tc['total_lost_work_hours']:.3f}h lost")
 

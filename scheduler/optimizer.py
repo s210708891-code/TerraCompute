@@ -56,18 +56,25 @@ SCALE_INT = 10_000
 class OptimizerWeights:
     """User-configurable multi-objective weights for TerraCompute CP-SAT."""
 
-    cost: float = 0.32
-    carbon: float = 0.38
-    risk: float = 0.18
-    recovery: float = 0.12
+    cost: float = 0.25
+    carbon: float = 0.52
+    risk: float = 0.15
+    recovery: float = 0.08
 
     def normalized(self) -> Dict[str, float]:
-        total = max(self.cost + self.carbon + self.risk + self.recovery, 1e-9)
+        c = max(0.0, float(self.cost))
+        g = max(0.0, float(self.carbon))
+        r = max(0.0, float(self.risk))
+        o = max(0.0, float(self.recovery))
+        total = c + g + r + o
+        if total <= 1e-12:
+            # Safe balanced fallback when all configured weights are zero
+            return {"cost": 0.25, "carbon": 0.25, "risk": 0.25, "recovery": 0.25}
         return {
-            "cost": self.cost / total,
-            "carbon": self.carbon / total,
-            "risk": self.risk / total,
-            "recovery": self.recovery / total,
+            "cost": c / total,
+            "carbon": g / total,
+            "risk": r / total,
+            "recovery": o / total,
         }
 
 
