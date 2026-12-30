@@ -36,10 +36,6 @@ from data.real_data import (
     load_cached_cross_cloud_carbon_bundle,
     load_cached_live_bundle,
 )
-from data.reliability import (
-    fetch_cloud_reliability_bundle,
-    load_cached_reliability_bundle,
-)
 from database.storage import get_default_storage
 from evaluation.benchmark import attach_provenance_to_export_df, run_benchmark
 from evaluation.metrics import STRATEGY_ORDER, build_comparison_dataframe
@@ -587,20 +583,6 @@ def render_overview(storage, manager: JobManager, ckpt_mgr: CheckpointManager, r
         fig.update_traces(textposition="top center")
         apply_cloud_theme(fig, height=320, showlegend=False)
         st.plotly_chart(fig, width="stretch")
-
-    st.markdown(
-        """
-        <div class="tc-disclaimer">
-            <strong>Transparency Notice:</strong> See <strong>Regional Resource Monitoring</strong> for field-level
-            <code>REAL</code> / <code>SIMULATED</code> / <code>UNAVAILABLE</code> provenance. Spot interruption rates,
-            capacities, demand, storage/egress/wattage/PUE, and ML training samples remain <strong>SIMULATED/SYNTHETIC</strong>.
-            Workload energy (pre-PUE IT kWh) and PUE-based facility overhead kWh are <strong>analytical estimates</strong>,
-            not metered cloud data-centre electricity consumption; electricity tariffs are tracked separately from VM pricing.
-            All scheduling, execution, checkpoint recovery, benchmarking, and SQLite storage run genuinely with zero hardcoded claims.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 # -----------------------------------------------------------------------------
@@ -1270,95 +1252,6 @@ def render_regional_monitoring(bundle: RegionalDatasetBundle) -> None:
         )
         apply_cloud_theme(fig_energy, height=300)
         st.plotly_chart(fig_energy, width="stretch")
-
-    # ------------------------------------------------------------------
-    # Phase 6: Cloud Reliability Intelligence & Regional Availability
-    # ------------------------------------------------------------------
-    st.divider()
-    st.subheader("Cloud Reliability Intelligence & Regional Availability")
-    st.info(
-        "**Strict Distinction:** **Provider SLA commitments** (contractual credit thresholds) ≠ "
-        "**Observed public incidents** (RSS snapshots, NOT full uptime history) ≠ "
-        "**Estimated workload reliability** (`SYNTHETIC_RF_MODEL`) ≠ "
-        "**Actual measured availability** (`UNAVAILABLE` — TerraCompute runs locally, not on AWS/Azure)."
-    )
-
-    rel_l, rel_r = st.columns([3, 1])
-    with rel_l:
-        st.caption(
-            "Official public sources (**NO credentials required**): **AWS Health Dashboard EC2 RSS**, "
-            "**Azure Status RSS**, and **AWS Spot Instance Advisor JSON** (categorical trailing-30d bands). "
-            "Azure Spot eviction history has no unauthenticated public API and is strictly `UNAVAILABLE`."
-        )
-    with rel_r:
-        if st.button("Fetch / Refresh Cloud Reliability Data", width="stretch"):
-            with st.spinner("Querying AWS Health RSS, Azure Status RSS & AWS Spot Advisor JSON..."):
-                st.session_state["cloud_reliability_bundle"] = fetch_cloud_reliability_bundle(
-                    include_uk_region=True, save_cache=True
-                )
-            st.rerun()
-
-    rel_bundle = st.session_state.get("cloud_reliability_bundle") or load_cached_reliability_bundle()
-    if rel_bundle is None or not rel_bundle.records:
-        st.info(
-            "No cached reliability snapshot yet. Click **Fetch / Refresh Cloud Reliability Data** "
-            "above to query the official public status and Spot Advisor feeds."
-        )
-    else:
-        rs = rel_bundle.summary
-        rm1, rm2, rm3, rm4, rm5 = st.columns(5)
-        rm1.metric("AWS Health Feeds (REAL)", f"{rs.get('aws_real_feeds', 0)} / {rs.get('total_regions', 0)}")
-        rm2.metric("Azure Status Feed", str(rs.get("azure_feed_status", "UNAVAILABLE")))
-        rm3.metric("Active Public Incidents", str(rs.get("active_incidents_total", 0)))
-        rm4.metric("AWS Spot Advisor (REAL)", f"{rs.get('aws_spot_advisor_regions', 0)} / {rs.get('total_regions', 0)}")
-        rm5.metric("Azure Spot History", str(rs.get("azure_spot_status", "UNAVAILABLE")))
-
-        st.caption(f"Snapshot retrieved at: **`{rel_bundle.retrieved_at}`** · Measured Workload Availability: **`UNAVAILABLE`**")
-        for r_warn in rel_bundle.warnings:
-            st.warning(r_warn)
-
-        rel_df = rel_bundle.to_dataframe()
-        rel_cols = [
-            "provider",
-            "region_id",
-            "provider_region",
-            "service_name",
-            "feed_status",
-            "service_state",
-            "active_incidents_count",
-            "feed_last_build_date",
-            "spot_interruption_band",
-            "spot_savings_pct",
-            "spot_data_status",
-            "ml_interruption_source",
-            "measured_availability",
-        ]
-        avail_rel_cols = [c for c in rel_cols if c in rel_df.columns]
-        st.dataframe(rel_df[avail_rel_cols], width="stretch", hide_index=True)
-
-        # Recent Publicly Available Incidents
-        st.markdown("#### Recent Publicly Available Service Incidents")
-        inc_df = rel_bundle.incidents_dataframe()
-        if inc_df.empty:
-            st.info(
-                "0 active or recent incident entries currently returned by the polled AWS Health EC2 RSS "
-                "and Azure Status RSS feeds. This indicates no currently listed public feed items — it does "
-                "**not** guarantee 100% historical uptime."
-            )
-        else:
-            st.dataframe(inc_df, width="stretch", hide_index=True)
-
-        # Official Provider SLA Documentation References
-        st.markdown("#### Official Provider SLA Commitments (Reference Documentation)")
-        sla_df = pd.DataFrame(rel_bundle.sla_docs)
-        st.dataframe(sla_df, width="stretch", hide_index=True)
-
-        st.download_button(
-            "Download Cloud Reliability Intelligence CSV",
-            data=rel_df.to_csv(index=False).encode("utf-8"),
-            file_name="cloud_reliability_intelligence.csv",
-            mime="text/csv",
-        )
 
 
 # -----------------------------------------------------------------------------
@@ -2328,17 +2221,6 @@ def render_reports_and_deployment(storage, regions_df: pd.DataFrame) -> None:
         file_name=ds_filename,
         mime="text/csv",
         width="stretch",
-    )
-
-    st.divider()
-    st.subheader("Free Deployment & Persistence Notes")
-    st.markdown(
-        """
-        - **GitHub + Streamlit Community Cloud:** Push the `TerraCompute/` directory to a public GitHub repo and deploy `app.py` on Streamlit Community Cloud using `requirements.txt`.
-        - **No Exposed Secrets:** Zero API keys or cloud credentials are stored in this repository.
-        - **Ephemeral Filesystem Warning:** Streamlit Community Cloud containers reset local files (`artifacts/terracompute.db`, checkpoints, CSV outputs) on redeploy/sleep. Use the export buttons above regularly or wire `TERRACOMPUTE_DB_URL` to a managed PostgreSQL database (e.g., Neon/Supabase) by implementing a `PostgreSQLStorageBackend` subclass of `database.storage.StorageBackend`.
-        - **Environment Variables:** `TERRACOMPUTE_DB_PATH`, `TERRACOMPUTE_DB_URL`, `TERRACOMPUTE_CHECKPOINT_DIR`, and `TERRACOMPUTE_OUTPUT_DIR` let you point state outside temporary container storage.
-        """
     )
 
 
