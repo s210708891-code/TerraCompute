@@ -210,14 +210,39 @@ CUSTOM_CSS = """
         background: linear-gradient(135deg, #0f766e 0%, #047857 100%);
         border-color: #6ee7b7;
     }
-    section[data-testid="stSidebar"] [data-testid="stAlert"] {
-        background: rgba(15, 118, 110, 0.16) !important;
-        border: 1px solid rgba(45, 212, 191, 0.28) !important;
-        border-radius: 8px;
+    section[data-testid="stSidebar"] [data-testid="stAlert"],
+    section[data-testid="stSidebar"] [data-testid="stAlertContainer"],
+    section[data-testid="stSidebar"] div[role="alert"],
+    section[data-testid="stSidebar"] div[data-baseweb="notification"] {
+        background: rgba(180, 83, 9, 0.28) !important;
+        border: 1px solid rgba(251, 191, 36, 0.55) !important;
+        border-radius: 8px !important;
     }
-    section[data-testid="stSidebar"] [data-testid="stAlert"] p {
-        color: #ccfbf1 !important;
-        font-size: 0.76rem !important;
+    section[data-testid="stSidebar"] [data-testid="stAlert"] > div,
+    section[data-testid="stSidebar"] [data-testid="stAlertContainer"] > div {
+        background: transparent !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stAlert"] *,
+    section[data-testid="stSidebar"] [data-testid="stAlertContainer"] *,
+    section[data-testid="stSidebar"] div[role="alert"] *,
+    section[data-testid="stSidebar"] div[data-baseweb="notification"] * {
+        color: #fef3c7 !important;
+        font-size: 0.78rem !important;
+        font-weight: 500 !important;
+        line-height: 1.4 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stAlertContentWarning"] *,
+    section[data-testid="stSidebar"] [data-testid="stAlertContentWarning"] p {
+        color: #fef3c7 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stAlertContentInfo"] *,
+    section[data-testid="stSidebar"] [data-testid="stAlertContentSuccess"] * {
+        color: #ecfdf5 !important;
+    }
+    section[data-testid="stSidebar"] div[role="alert"] svg,
+    section[data-testid="stSidebar"] [data-testid="stAlertContainer"] svg {
+        fill: #fde68a !important;
+        color: #fde68a !important;
     }
     .tc-side-brand {
         display: flex;
