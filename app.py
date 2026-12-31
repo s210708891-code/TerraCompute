@@ -73,101 +73,401 @@ DATA_DIR = PROJECT_ROOT / "data"
 # -----------------------------------------------------------------------------
 st.set_page_config(
     page_title="TerraCompute · Green FinOps Orchestrator",
-    page_icon="🌍",
+    page_icon="🌿",
     layout="wide",
     initial_sidebar_state="expanded",
+    menu_items={"Get Help": None, "Report a bug": None, "About": None},
 )
+
+TERRACOMPUTE_LOGO_SVG = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="38" height="38" aria-label="TerraCompute Logo">
+  <defs>
+    <linearGradient id="tcLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="10" fill="url(#tcLogoGrad)"/>
+  <path d="M12 24.5c0-3.6 2.9-6.5 6.5-6.5 0.6 0 1.2 0.1 1.7 0.2C21.3 15.2 24 13 27.3 13c1.6 0 3.1 0.6 4.2 1.5-2.1 4.8-5.9 9.5-11.5 11.5-2.6 0.9-5.4 0.7-7.4-0.3-0.4-0.4-0.6-0.8-0.6-1.2z" fill="#ffffff" fill-opacity="0.96"/>
+  <path d="M11 28.5c4.8-1.4 9.5-4.3 13.7-8.7" stroke="#064e3b" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <circle cx="29.5" cy="26.5" r="2.2" fill="#ccfbf1"/>
+</svg>
+"""
 
 CUSTOM_CSS = """
 <style>
-    .block-container {
-        padding-top: 1.4rem;
-        padding-bottom: 2.5rem;
-        max-width: 1400px;
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
     }
+
+    /* Hide Streamlit chrome, GitHub/Fork buttons, footer & default menus */
+    #MainMenu,
+    footer,
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    [data-testid="stStatusWidget"],
+    [data-testid="manage-app-button"],
+    [data-testid="stHeaderActionElements"],
+    .stDeployButton,
+    a[href*="github.com"],
+    button[kind="headerNoPadding"] {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    /* Keep minimal header region transparent so sidebar toggle remains usable */
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+        height: 2.25rem !important;
+        border-bottom: none !important;
+    }
+    /* Preserve sidebar expand/collapse button cleanly */
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="collapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+    }
+
+    /* Global App Canvas */
+    .stApp {
+        background: #f4f7f6;
+        color: #0f172a;
+    }
+    .block-container {
+        padding-top: 1.1rem;
+        padding-bottom: 2.8rem;
+        max-width: 1380px;
+    }
+
+    /* Standalone Dark Forest Sidebar */
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #071916 0%, #0b2420 60%, #091d1a 100%) !important;
+        border-right: 1px solid #134e4a;
+    }
+    section[data-testid="stSidebar"] * {
+        color: #e2f5f1;
+    }
+    section[data-testid="stSidebar"] hr {
+        border-color: rgba(45, 212, 191, 0.18) !important;
+        margin: 0.75rem 0 !important;
+    }
+    section[data-testid="stSidebar"] .stCaption,
+    section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+        color: #99f6e4 !important;
+        font-size: 0.78rem !important;
+    }
+    /* Sidebar Radio Navigation Pills */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label {
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 0.42rem 0.65rem;
+        margin-bottom: 0.18rem;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:hover {
+        background: rgba(20, 184, 166, 0.12);
+        border-color: rgba(45, 212, 191, 0.28);
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
+        background: linear-gradient(90deg, rgba(16, 185, 129, 0.24) 0%, rgba(13, 148, 136, 0.18) 100%);
+        border: 1px solid rgba(52, 211, 153, 0.48);
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {
+        color: #ecfdf5 !important;
+        font-weight: 600 !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stMetric"] {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(45, 212, 191, 0.18);
+        border-radius: 8px;
+        padding: 0.45rem 0.65rem;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stMetricValue"] {
+        color: #f0fdfa !important;
+        font-size: 1.15rem !important;
+        font-weight: 700 !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stMetricLabel"] p {
+        color: #94a3b8 !important;
+        font-size: 0.72rem !important;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    section[data-testid="stSidebar"] .stButton > button {
+        background: linear-gradient(135deg, #0d9488 0%, #059669 100%);
+        color: #ffffff !important;
+        border: 1px solid rgba(110, 231, 183, 0.35);
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.84rem;
+    }
+    section[data-testid="stSidebar"] .stButton > button:hover {
+        background: linear-gradient(135deg, #0f766e 0%, #047857 100%);
+        border-color: #6ee7b7;
+    }
+    section[data-testid="stSidebar"] [data-testid="stAlert"] {
+        background: rgba(15, 118, 110, 0.16) !important;
+        border: 1px solid rgba(45, 212, 191, 0.28) !important;
+        border-radius: 8px;
+    }
+    section[data-testid="stSidebar"] [data-testid="stAlert"] p {
+        color: #ccfbf1 !important;
+        font-size: 0.76rem !important;
+    }
+    .tc-side-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        padding: 0.25rem 0.1rem 0.1rem 0.1rem;
+    }
+    .tc-side-title {
+        font-size: 1.22rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #f0fdfa;
+        line-height: 1.15;
+    }
+    .tc-side-sub {
+        font-size: 0.70rem;
+        font-weight: 500;
+        color: #5eead4;
+        letter-spacing: 0.02em;
+        margin-top: 0.12rem;
+    }
+    .tc-side-section {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #5eead4;
+        margin: 0.2rem 0 0.35rem 0.15rem;
+    }
+
+    /* Product Hero Header */
     .tc-hero {
-        background: linear-gradient(135deg, #064e3b 0%, #0f766e 55%, #0f172a 100%);
+        background: linear-gradient(125deg, #052e27 0%, #064e3b 45%, #0f766e 88%, #0d9488 100%);
         color: #f8fafc;
-        padding: 1.4rem 1.8rem;
+        padding: 1.35rem 1.75rem;
         border-radius: 14px;
-        margin-bottom: 1.2rem;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+        margin-bottom: 1.05rem;
+        border: 1px solid rgba(45, 212, 191, 0.25);
+        box-shadow: 0 10px 28px rgba(6, 78, 59, 0.16);
+    }
+    .tc-hero-compact {
+        padding: 1.05rem 1.5rem;
+    }
+    .tc-hero-row {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+    }
+    .tc-hero-kicker {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: #5eead4;
+        margin-bottom: 0.12rem;
     }
     .tc-hero h1 {
         margin: 0;
-        font-size: 1.85rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        color: #ecfdf5;
+        font-size: 1.72rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+        line-height: 1.15;
+    }
+    .tc-hero-compact h1 {
+        font-size: 1.48rem;
     }
     .tc-hero p {
         margin: 0.35rem 0 0 0;
-        color: #ccfbf1;
-        font-size: 0.96rem;
+        color: #d1fae5;
+        font-size: 0.93rem;
+        line-height: 1.42;
+    }
+    .tc-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-top: 0.75rem;
     }
     .tc-badge {
-        display: inline-block;
-        padding: 0.2rem 0.6rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.32rem;
+        padding: 0.22rem 0.65rem;
         border-radius: 999px;
-        font-size: 0.72rem;
+        font-size: 0.71rem;
         font-weight: 600;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-        margin-right: 0.4rem;
-        margin-top: 0.6rem;
+        letter-spacing: 0.025em;
     }
-    .badge-sim { background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
-    .badge-real { background: rgba(52, 211, 153, 0.2); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
-    .badge-ml { background: rgba(96, 165, 250, 0.2); color: #bfdbfe; border: 1px solid rgba(96, 165, 250, 0.45); }
+    .badge-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    .badge-real {
+        background: rgba(16, 185, 129, 0.18);
+        color: #a7f3d0;
+        border: 1px solid rgba(52, 211, 153, 0.42);
+    }
+    .badge-real .badge-dot { background: #34d399; }
+    .badge-sim {
+        background: rgba(245, 158, 11, 0.18);
+        color: #fde68a;
+        border: 1px solid rgba(251, 191, 36, 0.42);
+    }
+    .badge-sim .badge-dot { background: #fbbf24; }
+    .badge-ml {
+        background: rgba(56, 189, 248, 0.18);
+        color: #bae6fd;
+        border: 1px solid rgba(125, 211, 252, 0.40);
+    }
+    .badge-ml .badge-dot { background: #38bdf8; }
+
+    /* Three Core Value Pillars Strip */
+    .tc-pillars {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 1.05rem;
+    }
+    .tc-pillar {
+        background: #ffffff;
+        border: 1px solid #d7e3e0;
+        border-radius: 10px;
+        padding: 0.68rem 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .tc-pillar-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.98rem;
+        flex-shrink: 0;
+    }
+    .tc-pillar-title {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #064e3b;
+        line-height: 1.2;
+    }
+    .tc-pillar-desc {
+        font-size: 0.73rem;
+        color: #64748b;
+        margin-top: 0.08rem;
+    }
+
+    /* Elevated KPI & Highlight Cards */
     .tc-card {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid #0f766e;
-        border-radius: 10px;
+        border: 1px solid #dbe4e2;
+        border-top: 3px solid #0f766e;
+        border-radius: 11px;
         padding: 0.95rem 1.15rem;
-        margin-bottom: 0.7rem;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        margin-bottom: 0.75rem;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
     .tc-card-label {
-        font-size: 0.76rem;
-        font-weight: 600;
+        font-size: 0.72rem;
+        font-weight: 700;
         text-transform: uppercase;
         color: #64748b;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.05em;
     }
     .tc-card-val {
-        font-size: 1.55rem;
-        font-weight: 700;
+        font-size: 1.58rem;
+        font-weight: 800;
         color: #0f172a;
-        margin-top: 0.15rem;
+        margin-top: 0.18rem;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
     }
     .tc-card-sub {
         font-size: 0.78rem;
+        font-weight: 500;
         color: #475569;
-        margin-top: 0.1rem;
+        margin-top: 0.18rem;
+    }
+
+    /* Native Streamlit Metrics / Dataframes / Buttons Polish */
+    div[data-testid="stMetric"] {
+        background: #ffffff;
+        border: 1px solid #dbe4e2;
+        border-radius: 10px;
+        padding: 0.7rem 0.95rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+    div[data-testid="stMetricValue"] {
+        font-variant-numeric: tabular-nums;
+        color: #0f172a;
+        font-weight: 700;
+    }
+    div[data-testid="stDataFrame"] {
+        border: 1px solid #dbe4e2;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+    div[data-testid="stPlotlyChart"] {
+        background: #ffffff;
+        border: 1px solid #dbe4e2;
+        border-radius: 12px;
+        padding: 0.35rem 0.5rem;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+    }
+    .stButton > button[kind="primary"],
+    .stFormSubmitButton > button {
+        background: linear-gradient(135deg, #065f46 0%, #0f766e 100%) !important;
+        border: none !important;
+        color: #ffffff !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+    }
+    .stButton > button[kind="primary"]:hover,
+    .stFormSubmitButton > button:hover {
+        background: linear-gradient(135deg, #064e3b 0%, #0d9488 100%) !important;
+    }
+    .stButton > button,
+    .stDownloadButton > button {
+        border-radius: 8px !important;
+        border: 1px solid #cbd5e1;
+        font-weight: 600;
+    }
+    h2, h3 {
+        color: #064e3b !important;
+        letter-spacing: -0.015em;
     }
     .tc-disclaimer {
         background: #fffbeb;
         border: 1px solid #fde68a;
         border-left: 4px solid #d97706;
         color: #78350f;
-        padding: 0.75rem 1rem;
+        padding: 0.72rem 1rem;
         border-radius: 8px;
-        font-size: 0.87rem;
-        margin-bottom: 1rem;
+        font-size: 0.85rem;
+        margin-bottom: 0.95rem;
     }
     .tc-formula {
-        background: #f8fafc;
+        background: #ffffff;
         border: 1px solid #cbd5e1;
+        border-left: 4px solid #0f766e;
         border-radius: 8px;
         padding: 0.85rem 1rem;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         color: #0f172a;
-    }
-    div[data-testid="stSidebar"] {
-        background-color: #f8fafc;
-        border-right: 1px solid #e2e8f0;
+        margin-bottom: 0.8rem;
     }
 </style>
 """
@@ -184,25 +484,32 @@ REGION_COLORS = {
     "eu-north-1-sim": "#059669",
     "us-east-1-sim": "#0284c7",
     "ap-south-1-sim": "#d97706",
-    "uk-south-gb": "#7c3aed",
+    "uk-south-gb": "#0f766e",
 }
 
 
 def apply_cloud_theme(fig: go.Figure, height: int = 340, showlegend: bool = True) -> go.Figure:
-    """Apply a clean, consistent Green FinOps Plotly theme across all charts."""
+    """Apply a clean, executive Green FinOps Plotly theme across all charts."""
     fig.update_layout(
         template="plotly_white",
         height=height,
         showlegend=showlegend,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="#ffffff",
-        font=dict(family="Inter, Segoe UI, system-ui, sans-serif", size=12, color="#0f172a"),
-        title=dict(font=dict(size=14, color="#0f172a"), x=0.0, xanchor="left"),
-        margin=dict(l=20, r=20, t=48, b=24),
-        xaxis=dict(showgrid=False, linecolor="#cbd5e1", zeroline=False),
-        yaxis=dict(gridcolor="#f1f5f9", linecolor="#cbd5e1", zeroline=False),
-        legend=dict(orientation="h", yanchor="bottom", y=-0.28, xanchor="center", x=0.5),
-        hoverlabel=dict(bgcolor="#0f172a", font_color="#f8fafc", bordercolor="#0f766e"),
+        font=dict(family="Inter, Segoe UI, system-ui, sans-serif", size=12, color="#1e293b"),
+        title=dict(font=dict(size=13.5, color="#064e3b"), x=0.01, xanchor="left"),
+        margin=dict(l=20, r=20, t=46, b=26),
+        xaxis=dict(showgrid=False, linecolor="#cbd5e1", zeroline=False, tickfont=dict(color="#475569")),
+        yaxis=dict(gridcolor="#eef2f1", linecolor="#cbd5e1", zeroline=False, tickfont=dict(color="#475569")),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=-0.30,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=11, color="#334155"),
+        ),
+        hoverlabel=dict(bgcolor="#052e27", font_color="#f0fdfa", bordercolor="#0d9488"),
     )
     return fig
 
@@ -259,7 +566,7 @@ def ensure_sample_jobs(manager: JobManager, regions_df: pd.DataFrame) -> None:
 
 def kpi_card(label: str, value: str, subtitle: str = "", accent: str = "#0f766e") -> str:
     return (
-        f'<div class="tc-card" style="border-left-color:{accent};">'
+        f'<div class="tc-card" style="border-top-color:{accent};">'
         f'<div class="tc-card-label">{label}</div>'
         f'<div class="tc-card-val">{value}</div>'
         f'<div class="tc-card-sub">{subtitle}</div>'
@@ -284,27 +591,80 @@ def _simulated_bundle(regions_df: pd.DataFrame) -> RegionalDatasetBundle:
     )
 
 
-def hero_header(title: str, subtitle: str) -> None:
+def hero_header(title: str, subtitle: str, primary: bool = False) -> None:
     mode = st.session_state.get("active_data_mode", "SIMULATED")
     if mode == "REAL_HYBRID":
-        data_badge = '<span class="tc-badge badge-real">Real-World Hybrid (Live Pricing/UK CO₂e + Simulated Capacity)</span>'
+        data_badge = '<span class="tc-badge badge-real"><span class="badge-dot"></span>Hybrid Data · Live Pricing / UK CO₂e</span>'
     elif mode == "SIMULATED_FALLBACK":
-        data_badge = '<span class="tc-badge badge-sim">Simulated Fallback (Live API Unavailable)</span>'
+        data_badge = '<span class="tc-badge badge-sim"><span class="badge-dot"></span>Simulated Fallback · API Unavailable</span>'
     else:
-        data_badge = '<span class="tc-badge badge-sim">Simulated Regional Cloud Data</span>'
+        data_badge = '<span class="tc-badge badge-sim"><span class="badge-dot"></span>Simulated Regional Cloud Data</span>'
 
-    st.markdown(
-        f"""
-        <div class="tc-hero">
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
-            <span class="tc-badge badge-real">Real Local Execution · CP-SAT · Atomic Checkpoints</span>
-            {data_badge}
-            <span class="tc-badge badge-ml">Synthetic-Data Random Forest ML</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    if primary:
+        st.markdown(
+            f"""
+            <div class="tc-hero">
+                <div class="tc-hero-row">
+                    {TERRACOMPUTE_LOGO_SVG}
+                    <div>
+                        <div class="tc-hero-kicker">Green FinOps Orchestrator</div>
+                        <h1>{title}</h1>
+                    </div>
+                </div>
+                <p>{subtitle}</p>
+                <div class="tc-badges">
+                    <span class="tc-badge badge-real"><span class="badge-dot"></span>Local Execution · CP-SAT · Atomic Checkpoints</span>
+                    {data_badge}
+                    <span class="tc-badge badge-ml"><span class="badge-dot"></span>Synthetic-Data Random Forest ML</span>
+                </div>
+            </div>
+            <div class="tc-pillars">
+                <div class="tc-pillar">
+                    <div class="tc-pillar-icon" style="background:#e0f2fe;color:#0369a1;">$</div>
+                    <div>
+                        <div class="tc-pillar-title">Reduce Cloud Cost</div>
+                        <div class="tc-pillar-desc">Spot-price-aware placement &amp; checkpoint sizing</div>
+                    </div>
+                </div>
+                <div class="tc-pillar">
+                    <div class="tc-pillar-icon" style="background:#dcfce7;color:#15803d;">CO₂</div>
+                    <div>
+                        <div class="tc-pillar-title">Reduce Carbon Emissions</div>
+                        <div class="tc-pillar-desc">Grid-intensity shifting across low-carbon windows</div>
+                    </div>
+                </div>
+                <div class="tc-pillar">
+                    <div class="tc-pillar-icon" style="background:#ccfbf1;color:#0f766e;">✓</div>
+                    <div>
+                        <div class="tc-pillar-title">Improve Workload Reliability</div>
+                        <div class="tc-pillar-desc">ML risk guards, SLA feasibility &amp; SHA-256 recovery</div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f"""
+            <div class="tc-hero tc-hero-compact">
+                <div class="tc-hero-row">
+                    {TERRACOMPUTE_LOGO_SVG}
+                    <div>
+                        <div class="tc-hero-kicker">TerraCompute · Green FinOps Orchestrator</div>
+                        <h1>{title}</h1>
+                    </div>
+                </div>
+                <p>{subtitle}</p>
+                <div class="tc-badges">
+                    <span class="tc-badge badge-real"><span class="badge-dot"></span>Local Execution · CP-SAT · Atomic Checkpoints</span>
+                    {data_badge}
+                    <span class="tc-badge badge-ml"><span class="badge-dot"></span>Synthetic-Data Random Forest ML</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
 def main() -> None:
@@ -315,11 +675,22 @@ def main() -> None:
     cached_live = load_cached_live_bundle()
     has_live_cache = cached_live is not None
 
-    # Sidebar Navigation
+    # Standalone Product Sidebar Navigation
     with st.sidebar:
-        st.markdown("## 🌍 TerraCompute")
-        st.caption("Carbon- & Spot-Price-Aware Batch Workload Orchestrator")
+        st.markdown(
+            f"""
+            <div class="tc-side-brand">
+                {TERRACOMPUTE_LOGO_SVG}
+                <div>
+                    <div class="tc-side-title">TerraCompute</div>
+                    <div class="tc-side-sub">Carbon- &amp; Spot-Price-Aware Orchestrator</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         st.divider()
+        st.markdown('<div class="tc-side-section">Navigation</div>', unsafe_allow_html=True)
         page = st.radio(
             "Navigation",
             [
@@ -336,7 +707,7 @@ def main() -> None:
             label_visibility="collapsed",
         )
         st.divider()
-        st.markdown("**Regional Data Source**")
+        st.markdown('<div class="tc-side-section">Regional Data Source</div>', unsafe_allow_html=True)
         source_options = [
             "Real-World Hybrid (Live APIs + Fallback)",
             "Simulated Baseline (data/regions.csv)",
@@ -348,7 +719,7 @@ def main() -> None:
             index=default_source_idx,
             label_visibility="collapsed",
         )
-        if st.button("Fetch / Refresh Live Public Data", width="stretch"):
+        if st.button("Refresh Live Public Data", width="stretch"):
             with st.spinner("Querying Azure Retail Prices API & UK NESO Carbon Intensity API..."):
                 fetched = fetch_real_regional_data(include_uk_region=True, save_cache=True)
                 st.session_state["live_region_bundle"] = fetched
@@ -357,7 +728,7 @@ def main() -> None:
         if data_mode_choice.startswith("Real-World"):
             active_bundle = st.session_state.get("live_region_bundle") or cached_live
             if active_bundle is None:
-                st.warning("No cached live snapshot yet. Click **Fetch / Refresh Live Public Data**; showing SIMULATED baseline.")
+                st.warning("No cached live snapshot yet. Click **Refresh Live Public Data**; showing SIMULATED baseline.")
                 active_bundle = _simulated_bundle(sim_regions_df)
         else:
             active_bundle = _simulated_bundle(sim_regions_df)
@@ -369,17 +740,17 @@ def main() -> None:
         real_p = len(active_bundle.source_summary.get("real_pricing_regions", []))
         real_c = len(active_bundle.source_summary.get("real_carbon_regions", []))
         if active_bundle.mode == "REAL_HYBRID":
-            st.caption(f"🟢 Live pricing: **{real_p}** reg · Live CO₂e: **{real_c}** reg")
+            st.caption(f"Live pricing: **{real_p}** reg · Live CO₂e: **{real_c}** reg")
             if active_bundle.warnings:
                 st.warning(f"{len(active_bundle.warnings)} fallback warning(s) active — see Regional Resource Monitoring.")
         elif active_bundle.mode == "SIMULATED_FALLBACK":
             st.warning("Live APIs unavailable — explicit SIMULATED fallback active.")
         else:
-            st.caption("🟡 Using local `data/regions.csv` (SIMULATED).")
+            st.caption("Active dataset: `data/regions.csv` (SIMULATED).")
 
         st.divider()
         counts = manager.status_counts()
-        st.markdown("**Job Queue Snapshot**")
+        st.markdown('<div class="tc-side-section">Job Queue Snapshot</div>', unsafe_allow_html=True)
         c1, c2 = st.columns(2)
         c1.metric("Pending", counts["Pending"])
         c2.metric("Running", counts["Running"])
@@ -387,13 +758,12 @@ def main() -> None:
         c3.metric("Completed", counts["Completed"])
         c4.metric("Failed", counts["Failed"])
         st.divider()
-        st.info(
-            "Spot interruption rates, capacities, demand, and ML training data "
-            "remain **SIMULATED/SYNTHETIC**. Cloud pricing (Azure) and UK grid "
-            "carbon intensity (NESO) support verified **REAL** public APIs."
+        st.caption(
+            "Interrup­tion rates, capacities & ML training data are **SIMULATED / SYNTHETIC**. "
+            "Azure pricing & UK NESO CO₂e support verified **REAL** public APIs."
         )
 
-    # Route pages
+    # Route pages (exact 9-section order preserved)
     if page == "Overview":
         render_overview(storage, manager, ckpt_mgr, regions_df)
     elif page == "Job Submission":
@@ -419,8 +789,9 @@ def main() -> None:
 # -----------------------------------------------------------------------------
 def render_overview(storage, manager: JobManager, ckpt_mgr: CheckpointManager, regions_df: pd.DataFrame) -> None:
     hero_header(
-        "TerraCompute · Green FinOps Orchestrator",
-        "Balance cloud cost, grid CO₂e intensity, Spot interruption risk, and checkpoint recovery overhead.",
+        "TerraCompute",
+        "Balance cloud cost, carbon intensity, Spot interruption risk, and checkpoint recovery overhead.",
+        primary=True,
     )
 
     jobs = manager.list_jobs()
