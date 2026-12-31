@@ -79,20 +79,23 @@ st.set_page_config(
     menu_items={"Get Help": None, "Report a bug": None, "About": None},
 )
 
-TERRACOMPUTE_LOGO_SVG = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="38" height="38" aria-label="TerraCompute Logo">
-  <defs>
-    <linearGradient id="tcLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#0d9488"/>
-    </linearGradient>
-  </defs>
-  <rect width="40" height="40" rx="10" fill="url(#tcLogoGrad)"/>
-  <path d="M12 24.5c0-3.6 2.9-6.5 6.5-6.5 0.6 0 1.2 0.1 1.7 0.2C21.3 15.2 24 13 27.3 13c1.6 0 3.1 0.6 4.2 1.5-2.1 4.8-5.9 9.5-11.5 11.5-2.6 0.9-5.4 0.7-7.4-0.3-0.4-0.4-0.6-0.8-0.6-1.2z" fill="#ffffff" fill-opacity="0.96"/>
-  <path d="M11 28.5c4.8-1.4 9.5-4.3 13.7-8.7" stroke="#064e3b" stroke-width="2" stroke-linecap="round" fill="none"/>
-  <circle cx="29.5" cy="26.5" r="2.2" fill="#ccfbf1"/>
-</svg>
-"""
+TERRACOMPUTE_LOGO_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="38" height="38" aria-label="TerraCompute Logo">'
+    '<defs><linearGradient id="tcLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">'
+    '<stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#0d9488"/>'
+    '</linearGradient></defs>'
+    '<rect width="40" height="40" rx="10" fill="url(#tcLogoGrad)"/>'
+    '<path d="M12 24.5c0-3.6 2.9-6.5 6.5-6.5 0.6 0 1.2 0.1 1.7 0.2C21.3 15.2 24 13 27.3 13c1.6 0 3.1 0.6 4.2 1.5-2.1 4.8-5.9 9.5-11.5 11.5-2.6 0.9-5.4 0.7-7.4-0.3-0.4-0.4-0.6-0.8-0.6-1.2z" fill="#ffffff" fill-opacity="0.96"/>'
+    '<path d="M11 28.5c4.8-1.4 9.5-4.3 13.7-8.7" stroke="#064e3b" stroke-width="2" stroke-linecap="round" fill="none"/>'
+    '<circle cx="29.5" cy="26.5" r="2.2" fill="#ccfbf1"/>'
+    '</svg>'
+)
+
+
+def _render_html(html: str) -> None:
+    """Render raw HTML without leading indentation so Markdown never parses it as a code block."""
+    compact = "".join(line.strip() for line in html.splitlines() if line.strip())
+    st.markdown(compact, unsafe_allow_html=True)
 
 CUSTOM_CSS = """
 <style>
@@ -601,7 +604,7 @@ def hero_header(title: str, subtitle: str, primary: bool = False) -> None:
         data_badge = '<span class="tc-badge badge-sim"><span class="badge-dot"></span>Simulated Regional Cloud Data</span>'
 
     if primary:
-        st.markdown(
+        _render_html(
             f"""
             <div class="tc-hero">
                 <div class="tc-hero-row">
@@ -641,11 +644,10 @@ def hero_header(title: str, subtitle: str, primary: bool = False) -> None:
                     </div>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
     else:
-        st.markdown(
+        _render_html(
             f"""
             <div class="tc-hero tc-hero-compact">
                 <div class="tc-hero-row">
@@ -662,8 +664,7 @@ def hero_header(title: str, subtitle: str, primary: bool = False) -> None:
                     <span class="tc-badge badge-ml"><span class="badge-dot"></span>Synthetic-Data Random Forest ML</span>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
 
@@ -677,7 +678,7 @@ def main() -> None:
 
     # Standalone Product Sidebar Navigation
     with st.sidebar:
-        st.markdown(
+        _render_html(
             f"""
             <div class="tc-side-brand">
                 {TERRACOMPUTE_LOGO_SVG}
@@ -686,8 +687,7 @@ def main() -> None:
                     <div class="tc-side-sub">Carbon- &amp; Spot-Price-Aware Orchestrator</div>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         st.divider()
         st.markdown('<div class="tc-side-section">Navigation</div>', unsafe_allow_html=True)
